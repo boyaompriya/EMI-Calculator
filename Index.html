@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A simple loan EMI calculator." />
+  <title>EMI Calculator | Credit Samadhaan Task</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: Arial, sans-serif; background: #f4f6fb; color: #20243a; display: grid; place-items: center; padding: 24px; }
+    .calculator { width: min(100%, 520px); background: #fff; padding: 30px; border-radius: 18px; box-shadow: 0 12px 35px rgba(25, 35, 75, .10); }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .intro { color: #68708a; margin: 0 0 26px; line-height: 1.5; }
+    .field { margin: 18px 0; }
+    label { display: block; font-weight: 600; margin-bottom: 8px; }
+    .input-wrap { display: flex; align-items: center; border: 1px solid #d9deeb; border-radius: 10px; overflow: hidden; }
+    .prefix, .suffix { padding: 13px 14px; background: #f7f8fc; color: #59617a; }
+    input { width: 100%; min-width: 0; border: 0; outline: 0; padding: 13px; font-size: 16px; color: #20243a; }
+    .input-wrap:focus-within { border-color: #4857c8; box-shadow: 0 0 0 3px rgba(72,87,200,.12); }
+    .hint { display: block; margin-top: 6px; font-size: 12px; color: #7b8297; }
+    button { width: 100%; border: 0; border-radius: 10px; padding: 14px; margin-top: 8px; background: #3446b5; color: white; font-size: 16px; font-weight: 700; cursor: pointer; }
+    button:hover { background: #283994; }
+    button:focus-visible { outline: 3px solid #aab4ff; outline-offset: 2px; }
+    .result { margin-top: 24px; padding: 22px; border-radius: 14px; background: #f0f3ff; }
+    .result-label { color: #59617a; font-size: 14px; }
+    .emi { font-size: clamp(28px, 7vw, 36px); font-weight: 800; color: #283994; margin: 8px 0 18px; }
+    .summary { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #dce2fa; font-size: 14px; }
+    .summary strong { text-align: right; }
+    .error { min-height: 18px; color: #b42318; font-size: 13px; margin-top: 10px; }
+    .note { color: #7b8297; font-size: 12px; line-height: 1.5; margin: 18px 0 0; }
+    @media (max-width: 480px) { .calculator { padding: 22px; } }
+  </style>
+</head>
+<body>
+  <main class="calculator">
+    <h1>EMI Calculator</h1>
+    <p class="intro">Calculate your estimated monthly loan instalment in a few seconds.</p>
+
+    <form id="emiForm" novalidate>
+      <div class="field">
+        <label for="amount">Loan amount</label>
+        <div class="input-wrap"><span class="prefix">₹</span><input id="amount" type="number" min="1" step="any" value="500000" required /></div>
+        <span class="hint">Enter the amount you want to borrow.</span>
+      </div>
+      <div class="field">
+        <label for="rate">Annual interest rate</label>
+        <div class="input-wrap"><input id="rate" type="number" min="0" max="100" step="any" value="10" required /><span class="suffix">% p.a.</span></div>
+        <span class="hint">Enter the yearly interest rate (0–100%).</span>
+      </div>
+      <div class="field">
+        <label for="tenure">Loan tenure</label>
+        <div class="input-wrap"><input id="tenure" type="number" min="1" max="600" step="1" value="60" required /><span class="suffix">months</span></div>
+        <span class="hint">Enter the repayment period in months (1–600).</span>
+      </div>
+      <button type="submit">Calculate EMI</button>
+      <div id="error" class="error" role="alert" aria-live="polite"></div>
+    </form>
+
+    <section class="result" aria-live="polite" aria-label="EMI calculation result">
+      <div class="result-label">Your monthly EMI</div>
+      <div class="emi" id="emi">₹10,624.70</div>
+      <div class="summary"><span>Principal amount</span><strong id="principal">₹5,00,000.00</strong></div>
+      <div class="summary"><span>Total interest</span><strong id="interest">₹1,37,482.00</strong></div>
+      <div class="summary"><span>Total payment</span><strong id="total">₹6,37,482.00</strong></div>
+    </section>
+    <p class="note">Note: This is an estimate based on the entered interest rate and tenure. Actual loan terms, fees and lender calculations may differ.</p>
+  </main>
+
+  <script>
+    const form = document.getElementById('emiForm');
+    const amountInput = document.getElementById('amount');
+    const rateInput = document.getElementById('rate');
+    const tenureInput = document.getElementById('tenure');
+    const error = document.getElementById('error');
+    const money = value => new Intl.NumberFormat('en-IN', {
+      style: 'currency', currency: 'INR', minimumFractionDigits: 2, maximumFractionDigits: 2
+    }).format(value);
+
+    function calculateEMI(principal, annualRate, months) {
+      const monthlyRate = annualRate / 12 / 100;
+      if (monthlyRate === 0) return principal / months;
+      const factor = Math.pow(1 + monthlyRate, months);
+      return principal * monthlyRate * factor / (factor - 1);
+    }
+
+    function updateResult(event) {
+      if (event) event.preventDefault();
+      const principal = Number(amountInput.value);
+      const annualRate = Number(rateInput.value);
+      const months = Number(tenureInput.value);
+
+      if (!Number.isFinite(principal) || principal <= 0) {
+        error.textContent = 'Please enter a loan amount greater than zero.';
+        return;
+      }
+      if (!Number.isFinite(annualRate) || annualRate < 0 || annualRate > 100) {
+        error.textContent = 'Please enter an annual interest rate from 0 to 100.';
+        return;
+      }
+      if (!Number.isInteger(months) || months < 1 || months > 600) {
+        error.textContent = 'Please enter a tenure between 1 and 600 whole months.';
+        return;
+      }
+
+      const emi = calculateEMI(principal, annualRate, months);
+      const totalPayment = emi * months;
+      const totalInterest = totalPayment - principal;
+      if (!Number.isFinite(emi)) {
+        error.textContent = 'These values are too large to calculate. Please try smaller values.';
+        return;
+      }
+      error.textContent = '';
+      document.getElementById('emi').textContent = money(emi);
+      document.getElementById('principal').textContent = money(principal);
+      document.getElementById('interest').textContent = money(totalInterest);
+      document.getElementById('total').textContent = money(totalPayment);
+    }
+
+    form.addEventListener('submit', updateResult);
+    [amountInput, rateInput, tenureInput].forEach(input => input.addEventListener('input', () => {
+      if (form.checkValidity()) updateResult();
+    }));
+    updateResult();
+  </script>
+</body>
+</html>
